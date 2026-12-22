@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 
 const Landing = () => {
   const [scrollY, setScrollY] = useState(0);
-  const [isVisible, setIsVisible] = useState({});
 
   useEffect(() => {
     const handleScroll = () => setScrollY(window.scrollY);

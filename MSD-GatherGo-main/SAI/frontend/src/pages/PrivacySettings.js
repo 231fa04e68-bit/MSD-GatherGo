@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { showToast } from '../utils/environment';
 
 const PrivacySettings = () => {
   const [settings, setSettings] = useState({
@@ -9,7 +10,7 @@ const PrivacySettings = () => {
   });
 
   const handleSave = () => {
-    alert('Privacy settings saved successfully!');
+    showToast('Privacy settings saved successfully!', 'success');
   };
 
   return (

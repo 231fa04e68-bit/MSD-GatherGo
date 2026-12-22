@@ -45,7 +45,10 @@ exports.register = async (req, res) => {
     // Check if user already exists (using normalized email)
     const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
-      return res.status(400).json({ error: 'User already exists with this email' });
+      return res.status(409).json({
+        code: 'ACCOUNT_EXISTS',
+        error: 'User already exists with this email'
+      });
     }
 
     // Create user with normalized email
@@ -59,8 +62,22 @@ exports.register = async (req, res) => {
     // Generate token
     const token = generateToken(user._id);
 
-    // Send welcome email
-    await sendEmail({
+    res.status(201).json({
+      success: true,
+      message: 'User registered successfully.',
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        profilePicture: user.profilePicture
+      }
+    });
+
+    // Email delivery should not hold the registration request open after the account is saved.
+    sendEmail({
       email: user.email,
       subject: 'Welcome to GatherGO!',
       message: `Hi ${user.name},\n\nWelcome to GatherGO! We're excited to have you on board. You can now browse venues, book events, and order catering services.\n\nBest regards,\nThe GatherGO Team`,
@@ -78,18 +95,12 @@ exports.register = async (req, res) => {
           <p>Best regards,<br><strong>The GatherGO Team</strong></p>
         </div>
       `
-    });
-
-    res.status(201).json({
-      success: true,
-      message: 'User registered successfully. Welcome email sent.',
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role
+    }).then((result) => {
+      if (!result.success) {
+        console.error(`Welcome email could not be sent to ${user.email}:`, result.error);
       }
+    }).catch((error) => {
+      console.error(`Unexpected welcome email error for ${user.email}:`, error);
     });
   } catch (error) {
     console.error('Registration error:', error);
@@ -102,8 +113,10 @@ exports.register = async (req, res) => {
     
     // Handle duplicate key error
     if (error.code === 11000) {
-      const field = Object.keys(error.keyValue)[0];
-      return res.status(400).json({ error: `${field} already exists` });
+      return res.status(409).json({
+        code: 'ACCOUNT_EXISTS',
+        error: 'User already exists with this email'
+      });
     }
     
     res.status(500).json({ error: 'Registration failed. Please try again.' });
@@ -163,7 +176,9 @@ exports.login = async (req, res) => {
         id: user._id,
         name: user.name,
         email: user.email,
+        phone: user.phone,
         role: user.role,
+        profilePicture: user.profilePicture,
         totalBookings: user.totalBookings,
         totalSpent: user.totalSpent
       }
@@ -281,6 +296,38 @@ exports.resetPassword = async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 };
+// Change Password (authenticated)
+exports.changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Please provide current and new password' });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters long' });
+    }
+
+    const user = await User.findById(req.user.userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const isPasswordValid = await user.comparePassword(currentPassword);
+    if (!isPasswordValid) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    res.json({ success: true, message: 'Password changed successfully' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
 // Get Current User
 exports.getMe = async (req, res) => {
   try {

@@ -1,20 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { setTokenInStorage } from '../utils/authUtils';
+import { showToast } from '../utils/environment';
+import { API_BASE } from '../config/api';
 
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 
-const showErrorToast = (message) => {
-  const toast = document.createElement('div');
-  toast.className = 'fixed top-4 right-4 bg-red-500 text-white px-6 py-3 rounded-lg shadow-lg z-50';
-  toast.innerHTML = '<i class="fas fa-exclamation-circle mr-2"></i>' + message;
-  document.body.appendChild(toast);
-  setTimeout(() => document.body.removeChild(toast), 3000);
-};
-
 const Login = () => {
-  const [email, setEmail] = useState('');
+  const location = useLocation();
+  const [email, setEmail] = useState(location.state?.email || '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
@@ -33,17 +28,17 @@ const Login = () => {
     const trimmedEmail = email.trim();
 
     if (!trimmedEmail) {
-      showErrorToast('Email is required.');
+      showToast('Email is required.', 'error');
       return;
     }
 
     if (!password) {
-      showErrorToast('Password is required.');
+      showToast('Password is required.', 'error');
       return;
     }
 
     if (!EMAIL_REGEX.test(trimmedEmail)) {
-      showErrorToast('incorrect email, please enter valid email');
+      showToast('incorrect email, please enter valid email', 'error');
       return;
     }
 
@@ -51,7 +46,7 @@ const Login = () => {
       // Normalize email to lowercase for consistency
       const normalizedEmail = trimmedEmail.toLowerCase();
       
-      const response = await fetch('http://localhost:5002/api/auth/login', {
+      const response = await fetch(`${API_BASE}/api/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -68,13 +63,14 @@ const Login = () => {
         // Store user data and token using auth utilities
         setTokenInStorage(data.token, data.user);
         login(normalizedEmail, data.user);
+        showToast(`Welcome back, ${data.user.name}!`, 'success');
         navigate('/home');
       } else {
-        showErrorToast(data.error || 'Login failed');
+        showToast(data.error || 'Login failed', 'error');
       }
     } catch (error) {
       console.error('Login error:', error);
-      showErrorToast('Login failed. Please try again.');
+      showToast('Login failed. Please try again.', 'error');
     }
   };
 
@@ -158,13 +154,7 @@ const Login = () => {
               <div className="text-sm">
                 <button 
                   type="button"
-                  onClick={() => {
-                    const toast = document.createElement('div');
-                    toast.className = 'fixed top-4 right-4 bg-blue-500 text-white px-6 py-3 rounded-lg shadow-lg z-50';
-                    toast.innerHTML = '<i class="fas fa-info-circle mr-2"></i>Forgot password feature coming soon';
-                    document.body.appendChild(toast);
-                    setTimeout(() => document.body.removeChild(toast), 3000);
-                  }}
+                  onClick={() => showToast('Forgot password feature coming soon', 'info')}
                   className="font-semibold text-pink-600 hover:text-pink-700 transition-colors bg-transparent border-none cursor-pointer"
                 >
                   Forgot password?

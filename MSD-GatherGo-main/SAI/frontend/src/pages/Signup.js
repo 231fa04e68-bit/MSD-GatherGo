@@ -2,24 +2,10 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { setTokenInStorage } from '../utils/authUtils';
+import { showToast } from '../utils/environment';
+import { API_BASE } from '../config/api';
 
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
-
-const showErrorToast = (message) => {
-  const toast = document.createElement('div');
-  toast.className = 'fixed top-4 right-4 bg-red-500 text-white px-6 py-3 rounded-lg shadow-lg z-50';
-  toast.innerHTML = '<i class="fas fa-exclamation-circle mr-2"></i>' + message;
-  document.body.appendChild(toast);
-  setTimeout(() => document.body.removeChild(toast), 3000);
-};
-
-const showWarningToast = (message) => {
-  const toast = document.createElement('div');
-  toast.className = 'fixed top-4 right-4 bg-yellow-500 text-white px-6 py-3 rounded-lg shadow-lg z-50';
-  toast.innerHTML = '<i class="fas fa-exclamation-triangle mr-2"></i>' + message;
-  document.body.appendChild(toast);
-  setTimeout(() => document.body.removeChild(toast), 3000);
-};
 
 const Signup = () => {
   const [formData, setFormData] = useState({
@@ -32,6 +18,7 @@ const Signup = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
   const { login } = useApp();
 
@@ -68,69 +55,67 @@ const Signup = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
     const trimmedFullName = formData.fullName.trim();
     const trimmedEmail = formData.email.trim();
 
     if (!trimmedFullName) {
-      showErrorToast('Full name is required.');
+      showToast('Full name is required.', 'error');
       return;
     }
 
     if (!trimmedEmail) {
-      showErrorToast('Email is required.');
+      showToast('Email is required.', 'error');
       return;
     }
 
     if (!EMAIL_REGEX.test(trimmedEmail)) {
-      showErrorToast('incorrect email, please enter valid email');
+      showToast('incorrect email, please enter valid email', 'error');
       return;
     }
 
     if (!formData.password) {
-      showErrorToast('Password is required.');
+      showToast('Password is required.', 'error');
       return;
     }
 
     if (formData.password.length < 6) {
-      showErrorToast('Password must be at least 6 characters long');
+      showToast('Password must be at least 6 characters long', 'error');
       return;
     }
 
     if (!formData.confirmPassword) {
-      showErrorToast('Confirm password is required.');
+      showToast('Confirm password is required.', 'error');
       return;
     }
 
     if (formData.password !== formData.confirmPassword) {
-      showErrorToast('Passwords do not match!');
+      showToast('Passwords do not match!', 'error');
       return;
     }
 
     if (!formData.phoneNumber.trim()) {
-      showErrorToast('Phone number is required.');
+      showToast('Phone number is required.', 'error');
       return;
     }
 
     if (!validatePhoneNumber(formData.phoneNumber)) {
-      showErrorToast('Please enter a valid 10-digit phone number starting with 6, 7, 8, or 9');
+      showToast('Please enter a valid 10-digit phone number starting with 6, 7, 8, or 9', 'error');
       return;
     }
 
     if (!acceptTerms) {
-      showWarningToast('Please accept the terms and conditions');
+      showToast('Please accept the terms and conditions', 'warning');
       return;
     }
 
+    setIsSubmitting(true);
     try {
       // Normalize email to lowercase for consistency
       const normalizedEmail = trimmedEmail.toLowerCase();
-      
-      // Add timeout to the fetch request
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
 
-      const response = await fetch('http://localhost:5002/api/auth/register', {
+      const response = await fetch(`${API_BASE}/api/auth/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -140,15 +125,17 @@ const Signup = () => {
           email: normalizedEmail,
           password: formData.password,
           phone: formData.phoneNumber
-        }),
-        signal: controller.signal
+        })
       });
-
-      clearTimeout(timeoutId);
 
       // Check if response is ok
       if (!response.ok) {
         const errorData = await response.json();
+        if (response.status === 409 && errorData.code === 'ACCOUNT_EXISTS') {
+          showToast('This email already has an account. Sign in with the password you chose during your first signup attempt.', 'info');
+          navigate('/login', { state: { email: normalizedEmail } });
+          return;
+        }
         throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
       }
 
@@ -158,26 +145,17 @@ const Signup = () => {
         // Store user data and token using auth utilities
         setTokenInStorage(data.token, data.user);
         login(normalizedEmail, data.user);
-        
-        // Show success toast
-        const toast = document.createElement('div');
-        toast.className = 'fixed top-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg z-50';
-        toast.innerHTML = `<i class="fas fa-check-circle mr-2"></i>Welcome to GatherGO, ${formData.fullName}! Your account has been created successfully.`;
-        document.body.appendChild(toast);
-        setTimeout(() => document.body.removeChild(toast), 3000);
-        
+        showToast(`Welcome to GatherGO, ${formData.fullName}! Your account has been created successfully.`, 'success');
         navigate('/home');
       } else {
-        showErrorToast(data.error || 'Registration failed. Please try again.');
+        showToast(data.error || 'Registration failed. Please try again.', 'error');
       }
     } catch (error) {
       console.error('Registration error:', error);
       
       let errorMessage = 'Network error. Please check your connection and try again.';
-      
-      if (error.name === 'AbortError') {
-        errorMessage = 'Request timed out. Please try again.';
-      } else if (error.message.includes('Failed to fetch')) {
+
+      if (error.message.includes('Failed to fetch')) {
         errorMessage = 'Unable to connect to server. Please check if the backend is running.';
       } else if (error.message.includes('CORS')) {
         errorMessage = 'CORS error. Please check server configuration.';
@@ -185,7 +163,9 @@ const Signup = () => {
         errorMessage = error.message;
       }
       
-      showErrorToast(errorMessage);
+      showToast(errorMessage, 'error');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -342,9 +322,11 @@ const Signup = () => {
           
             <button
               type="submit"
-              className="w-full bg-gradient-to-r from-pink-600 to-purple-600 text-white py-3.5 px-4 rounded-lg font-semibold text-lg hover:from-pink-700 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-pink-500 transition-all duration-300 shadow-lg transform hover:scale-[1.02]"
+              disabled={isSubmitting}
+              className="w-full bg-gradient-to-r from-pink-600 to-purple-600 text-white py-3.5 px-4 rounded-lg font-semibold text-lg hover:from-pink-700 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-pink-500 transition-all duration-300 shadow-lg transform hover:scale-[1.02] disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <i className="fas fa-user-plus mr-2"></i>Create Account
+              <i className={`fas ${isSubmitting ? 'fa-spinner fa-spin' : 'fa-user-plus'} mr-2`}></i>
+              {isSubmitting ? 'Creating Account...' : 'Create Account'}
             </button>
           </form>
           

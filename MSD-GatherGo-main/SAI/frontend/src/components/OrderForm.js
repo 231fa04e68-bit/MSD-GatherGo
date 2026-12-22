@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { createAuthenticatedRequest, handleAuthError, getTokenFromStorage, isTokenExpired } from '../utils/authUtils';
-import { showProductionToast } from '../utils/environment';
+import { showToast } from '../utils/environment';
+import { API_BASE } from '../config/api';
 
 const OrderForm = ({ item, onClose, style, type, category }) => {
   const navigate = useNavigate();
@@ -119,7 +120,7 @@ const OrderForm = ({ item, onClose, style, type, category }) => {
     setShowPaymentModal(false);
     
     // Show success message
-    showProductionToast('Payment successful! Order confirmed.', 'success');
+    showToast('Payment successful! Order confirmed.', 'success');
     
     // Proceed with order placement
     handleConfirmOrder();
@@ -215,7 +216,7 @@ const OrderForm = ({ item, onClose, style, type, category }) => {
     
     try {
       // Real SMS API call to backend
-      const response = await fetch('http://localhost:5002/api/sms/send-sms', {
+      const response = await fetch(`${API_BASE}/api/sms/send-sms`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -245,7 +246,7 @@ const OrderForm = ({ item, onClose, style, type, category }) => {
     // Check authentication first
     const token = getTokenFromStorage();
     if (!token) {
-      showProductionToast('Please login to place an order', 'error');
+      showToast('Please login to place an order', 'error');
       navigate('/login');
       return;
     }
@@ -274,7 +275,7 @@ const OrderForm = ({ item, onClose, style, type, category }) => {
     
     try {
       // Save order to backend with authenticated request
-      const response = await createAuthenticatedRequest('http://localhost:5002/api/orders/create', {
+      const response = await createAuthenticatedRequest(`${API_BASE}/api/orders/create`, {
         method: 'POST',
         body: JSON.stringify(orderData)
       });
@@ -300,7 +301,7 @@ const OrderForm = ({ item, onClose, style, type, category }) => {
           }, 3000);
         } else {
           // For other payment methods, redirect to payment page
-          showProductionToast('Order created successfully! Redirecting to payment...', 'success');
+          showToast('Order created successfully! Redirecting to payment...', 'success');
           
           setTimeout(() => {
             onClose();

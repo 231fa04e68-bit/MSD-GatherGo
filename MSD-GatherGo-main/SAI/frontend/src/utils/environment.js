@@ -5,8 +5,8 @@ import { getNotificationHandlers } from '../context/NotificationContext';
  */
 export const isProduction = () => {
   return process.env.NODE_ENV === 'production' ||
-         window.location.hostname !== 'localhost' &&
-         window.location.hostname !== '127.0.0.1';
+         (window.location.hostname !== 'localhost' &&
+         window.location.hostname !== '127.0.0.1');
 };
 
 /**

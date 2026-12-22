@@ -1,13 +1,14 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { createAuthenticatedRequest, handleAuthError, isTokenExpired, getTokenFromStorage } from '../utils/authUtils';
-import { showProductionToast } from '../utils/environment';
+import { showToast } from '../utils/environment';
+import { API_BASE } from '../config/api';
 
 const BookingForm = () => {
   const { hotelName } = useParams();
   const navigate = useNavigate();
-  const { cartItems, clearCart } = useApp();
+  const { cartItems, clearCart, user } = useApp();
   
   const [formData, setFormData] = useState({
     name: '',
@@ -23,6 +24,16 @@ const BookingForm = () => {
   const [errors, setErrors] = useState({});
   
   const today = new Date().toISOString().split('T')[0];
+
+  useEffect(() => {
+    if (!user) return;
+    setFormData((prev) => ({
+      ...prev,
+      name: prev.name || user.name || '',
+      email: prev.email || user.email || '',
+      phone: prev.phone || user.phone || ''
+    }));
+  }, [user]);
   
   const validateForm = () => {
     const newErrors = {};
@@ -84,14 +95,14 @@ const BookingForm = () => {
     
     if (!isValid) {
       // Show error toast
-      showProductionToast('Please fix the errors in the form', 'error');
+      showToast('Please fix the errors in the form', 'error');
       return;
     }
     
     try {
       const token = getTokenFromStorage();
       if (!token) {
-        showProductionToast('Please login to make a booking', 'error');
+        showToast('Please login to make a booking', 'error');
         navigate('/login');
         return;
       }
@@ -129,7 +140,7 @@ const BookingForm = () => {
         additionalDetails: formData.notes
       };
 
-      const response = await createAuthenticatedRequest('http://localhost:5002/api/bookings', {
+      const response = await createAuthenticatedRequest(`${API_BASE}/api/bookings`, {
         method: 'POST',
         body: JSON.stringify(bookingData)
       });
@@ -138,7 +149,7 @@ const BookingForm = () => {
 
       if (data.success) {
         // Show success message
-        showProductionToast(`Booking created successfully! Your booking ID is ${data.booking._id}. Redirecting to payment...`, 'success');
+        showToast(`Booking created successfully! Your booking ID is ${data.booking._id}. Redirecting to payment...`, 'success');
         
         // Clear form data
         clearCart();
@@ -165,13 +176,13 @@ const BookingForm = () => {
           });
         }, 500);
       } else {
-        alert(data.error || 'Booking failed. Please try again.');
+        showToast(data.error || 'Booking failed. Please try again.', 'error');
       }
     } catch (error) {
       console.error('Booking error:', error);
       handleAuthError(error);
       if (!error.message.includes('token') && !error.message.includes('Authentication')) {
-        alert('Booking failed. Please try again.');
+        showToast('Booking failed. Please try again.', 'error');
       }
     }
   };

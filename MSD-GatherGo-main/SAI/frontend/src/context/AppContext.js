@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { isTokenExpired, getTokenFromStorage, removeTokenFromStorage } from '../utils/authUtils';
+import { showToast, showAlert } from '../utils/environment';
 
 const AppContext = createContext();
 
@@ -90,20 +91,18 @@ export const AppProvider = ({ children }) => {
   };
 
   const showCartNotification = (message) => {
-    const notification = document.createElement('div');
-    notification.className = 'fixed bottom-5 right-5 bg-green-500 text-white px-4 py-2 rounded-lg shadow-md text-sm z-50 animate-pulse';
-    notification.textContent = message;
-    document.body.appendChild(notification);
-    setTimeout(() => notification.remove(), 2500);
+    showToast(message, 'success');
   };
 
-  const checkout = () => {
+  const checkout = async () => {
     if (cartItems.length > 0) {
-      alert(`Simulating checkout...\nProceeding with ${cartItems.length} item type(s) (Total Quantity: ${getTotalQuantity()}).\nTotal Cost: ₹${calculateCartTotal().toLocaleString()}`);
+      await showAlert(
+        `Simulating checkout...\nProceeding with ${cartItems.length} item type(s) (Total Quantity: ${getTotalQuantity()}).\nTotal Cost: ₹${calculateCartTotal().toLocaleString()}`
+      );
       clearCart();
       return true;
     } else {
-      alert('Your cart is empty.');
+      showToast('Your cart is empty.', 'warning');
       return false;
     }
   };

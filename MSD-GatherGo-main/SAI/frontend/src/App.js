@@ -1,6 +1,6 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AppProvider, useApp } from './context/AppContext';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { AppProvider } from './context/AppContext';
 import { NotificationProvider } from './context/NotificationContext';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -32,8 +32,6 @@ import SearchResults from './pages/SearchResults';
 import Payment from './pages/Payment';
 
 const AppRoutes = () => {
-  const { isAuthenticated } = useApp();
-
   return (
     <Routes>
       <Route path="/" element={<Landing />} />

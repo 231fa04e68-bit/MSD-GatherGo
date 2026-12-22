@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { useApp } from '../context/AppContext';
+import { showToast, showConfirm } from '../utils/environment';
 
 const BookingDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useApp();
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -43,7 +42,8 @@ const BookingDetail = () => {
   }, [id, navigate]);
 
   const handleCancelBooking = async () => {
-    if (!window.confirm('Are you sure you want to cancel this booking? This action cannot be undone.')) {
+    const confirmed = await showConfirm('Are you sure you want to cancel this booking? This action cannot be undone.');
+    if (!confirmed) {
       return;
     }
 
@@ -61,13 +61,13 @@ const BookingDetail = () => {
       const data = await response.json();
       if (data.success) {
         setBooking(data.booking);
-        alert('Booking cancelled successfully');
+        showToast('Booking cancelled successfully', 'success');
       } else {
-        alert(data.error || 'Failed to cancel booking');
+        showToast(data.error || 'Failed to cancel booking', 'error');
       }
     } catch (error) {
       console.error('Error cancelling booking:', error);
-      alert('Failed to cancel booking');
+      showToast('Failed to cancel booking', 'error');
     }
   };
 

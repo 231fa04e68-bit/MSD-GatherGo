@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { createAuthenticatedRequest, handleAuthError, isTokenExpired, getTokenFromStorage } from '../utils/authUtils';
 import { showToast, showConfirm } from '../utils/environment';
+import { API_BASE } from '../config/api';
 
 const Profile = () => {
   const { user, userEmail } = useApp();
@@ -20,7 +21,7 @@ const Profile = () => {
     }
 
     try {
-      const response = await createAuthenticatedRequest(`http://localhost:5002/api/bookings/${bookingId}/cancel`, {
+      const response = await createAuthenticatedRequest(`${API_BASE}/api/bookings/${bookingId}/cancel`, {
         method: 'PATCH'
       });
 
@@ -29,7 +30,7 @@ const Profile = () => {
       if (data.success) {
         showToast('Booking cancelled successfully', 'success');
 
-        const bookingsResponse = await createAuthenticatedRequest('http://localhost:5002/api/bookings/my-bookings');
+        const bookingsResponse = await createAuthenticatedRequest(`${API_BASE}/api/bookings/my-bookings`);
         const bookingsData = await bookingsResponse.json();
         if (bookingsData.success) {
           setBookings(bookingsData.bookings);
@@ -51,7 +52,7 @@ const Profile = () => {
     }
 
     try {
-      const response = await createAuthenticatedRequest(`http://localhost:5002/api/orders/${orderId}/cancel`, {
+      const response = await createAuthenticatedRequest(`${API_BASE}/api/orders/${orderId}/cancel`, {
         method: 'PATCH'
       });
 
@@ -60,7 +61,7 @@ const Profile = () => {
       if (data.success) {
         showToast('Order cancelled successfully', 'success');
 
-        const ordersResponse = await createAuthenticatedRequest('http://localhost:5002/api/orders/my-orders');
+        const ordersResponse = await createAuthenticatedRequest(`${API_BASE}/api/orders/my-orders`);
         const ordersData = await ordersResponse.json();
         if (ordersData.success) {
           setOrders(ordersData.orders);
@@ -123,7 +124,7 @@ const Profile = () => {
 
         // Fetch orders (with auth)
         try {
-          const ordersResponse = await createAuthenticatedRequest('http://localhost:5002/api/orders/my-orders');
+          const ordersResponse = await createAuthenticatedRequest(`${API_BASE}/api/orders/my-orders`);
           const ordersData = await ordersResponse.json();
           if (ordersData.success) {
             setOrders(ordersData.orders);
@@ -135,7 +136,7 @@ const Profile = () => {
 
         // Fetch bookings
         try {
-          const bookingsResponse = await createAuthenticatedRequest('http://localhost:5002/api/bookings/my-bookings');
+          const bookingsResponse = await createAuthenticatedRequest(`${API_BASE}/api/bookings/my-bookings`);
           const bookingsData = await bookingsResponse.json();
           if (bookingsData.success) {
             setBookings(bookingsData.bookings);
@@ -147,7 +148,7 @@ const Profile = () => {
 
         // Fetch payments
         try {
-          const paymentsResponse = await createAuthenticatedRequest('http://localhost:5002/api/payments/my-payments');
+          const paymentsResponse = await createAuthenticatedRequest(`${API_BASE}/api/payments/my-payments`);
           const paymentsData = await paymentsResponse.json();
           if (paymentsData.success) {
             setPayments(paymentsData.payments);
@@ -159,7 +160,7 @@ const Profile = () => {
 
         // Fetch user details
         try {
-          const userResponse = await createAuthenticatedRequest('http://localhost:5002/api/auth/me');
+          const userResponse = await createAuthenticatedRequest(`${API_BASE}/api/auth/me`);
           const userData = await userResponse.json();
           if (userData.success) {
             setUserData(userData.user);

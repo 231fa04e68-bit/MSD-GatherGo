@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createAuthenticatedRequest, getTokenFromStorage } from '../utils/authUtils';
+import { showToast } from '../utils/environment';
+import { API_BASE } from '../config/api';
 
 const Contact = () => {
   const [formData, setFormData] = useState({
@@ -17,6 +20,83 @@ const Contact = () => {
 
   const [showTotal, setShowTotal] = useState(false);
   const [openFaq, setOpenFaq] = useState(null);
+
+  const [reviews, setReviews] = useState([]);
+  const [averageRating, setAverageRating] = useState(0);
+  const [totalReviews, setTotalReviews] = useState(0);
+  const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '' });
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [hoverRating, setHoverRating] = useState(0);
+
+  useEffect(() => {
+    fetchReviews();
+  }, []);
+
+  const fetchReviews = async () => {
+    try {
+      const response = await fetch(`${API_BASE}/api/reviews`);
+      const data = await response.json();
+      if (data.success) {
+        setReviews(data.reviews || []);
+        setAverageRating(data.averageRating || 0);
+        setTotalReviews(data.totalReviews || 0);
+      }
+    } catch (error) {
+      console.error('Error fetching reviews:', error);
+    }
+  };
+
+  const renderStars = (rating, size = 'text-lg') => {
+    return (
+      <div className={`flex gap-1 ${size}`}>
+        {[1, 2, 3, 4, 5].map((star) => (
+          <i
+            key={star}
+            className={`fas fa-star ${star <= Math.round(rating) ? 'text-yellow-400' : 'text-gray-300'}`}
+          ></i>
+        ))}
+      </div>
+    );
+  };
+
+  const handleReviewSubmit = async (e) => {
+    e.preventDefault();
+    const token = getTokenFromStorage();
+    if (!token) {
+      showToast('Please log in to submit a review', 'warning');
+      return;
+    }
+
+    if (reviewForm.comment.trim().length < 10) {
+      showToast('Review must be at least 10 characters', 'error');
+      return;
+    }
+
+    setSubmittingReview(true);
+    try {
+      const response = await createAuthenticatedRequest(`${API_BASE}/api/reviews`, {
+        method: 'POST',
+        body: JSON.stringify({
+          rating: reviewForm.rating,
+          comment: reviewForm.comment.trim()
+        })
+      });
+
+      const data = await response.json();
+      if (data.success) {
+        showToast(data.message || 'Thank you for your review!', 'success');
+        setReviewForm({ rating: 5, comment: '' });
+        fetchReviews();
+      } else {
+        showToast(data.error || 'Failed to submit review', 'error');
+      }
+    } catch (error) {
+      console.error('Review submit error:', error);
+      showToast('Failed to submit review. Please try again.', 'error');
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
 
   const faqItems = [
     { 
@@ -43,7 +123,10 @@ const Contact = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    alert(`Thank you, ${formData.fullName}!\n\nYour message has been received. We'll get back to you at ${formData.emailAddress} or ${formData.phoneNumber} soon.`);
+    showToast(
+      `Thank you, ${formData.fullName}! Your message has been received. We'll get back to you at ${formData.emailAddress} soon.`,
+      'success'
+    );
     setFormData({ fullName: '', emailAddress: '', phoneNumber: '', message: '' });
   };
 
@@ -310,6 +393,118 @@ const Contact = () => {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* Reviews & Ratings Section */}
+          <div className="mt-16">
+            <div className="text-center mb-10">
+              <h3 className="text-3xl font-bold text-gray-800 mb-4 section-heading">Customer Reviews & Ratings</h3>
+              <div className="flex flex-col items-center">
+                <div className="flex items-center gap-3 mb-2">
+                  <span className="text-5xl font-bold text-pink-600">{averageRating.toFixed(1)}</span>
+                  <div>
+                    {renderStars(averageRating, 'text-2xl')}
+                    <p className="text-gray-500 text-sm mt-1">{totalReviews} review{totalReviews !== 1 ? 's' : ''}</p>
+                  </div>
+                </div>
+                <p className="text-gray-600 max-w-xl">See what our customers say about GatherGO. Average rating is calculated from all submitted reviews.</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 max-w-6xl mx-auto">
+              {/* Submit Review Form */}
+              <div className="bg-white p-8 rounded-2xl shadow-xl border border-gray-100">
+                <h4 className="text-xl font-bold text-gray-800 mb-6 flex items-center">
+                  <i className="fas fa-star text-yellow-400 mr-3"></i>Share Your Experience
+                </h4>
+                <form onSubmit={handleReviewSubmit} className="space-y-5">
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Your Rating</label>
+                    <div className="flex gap-2">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setReviewForm({ ...reviewForm, rating: star })}
+                          onMouseEnter={() => setHoverRating(star)}
+                          onMouseLeave={() => setHoverRating(0)}
+                          className="text-3xl transition-transform hover:scale-110 focus:outline-none"
+                        >
+                          <i className={`fas fa-star ${star <= (hoverRating || reviewForm.rating) ? 'text-yellow-400' : 'text-gray-300'}`}></i>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Your Review</label>
+                    <textarea
+                      rows="4"
+                      required
+                      minLength={10}
+                      value={reviewForm.comment}
+                      onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
+                      placeholder="Tell us about your experience with GatherGO..."
+                      className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent resize-none"
+                    ></textarea>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={submittingReview}
+                    className="w-full bg-gradient-to-r from-pink-600 to-purple-600 text-white py-3 px-6 rounded-lg hover:from-pink-700 hover:to-purple-700 transition-all font-semibold disabled:opacity-50"
+                  >
+                    {submittingReview ? (
+                      <>
+                        <i className="fas fa-spinner fa-spin mr-2"></i>Submitting...
+                      </>
+                    ) : (
+                      <>
+                        <i className="fas fa-paper-plane mr-2"></i>Submit Review
+                      </>
+                    )}
+                  </button>
+                </form>
+              </div>
+
+              {/* Top Reviews Display */}
+              <div className="space-y-4">
+                <h4 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                  <i className="fas fa-trophy text-yellow-500 mr-3"></i>Top Reviews
+                </h4>
+                {reviews.length === 0 ? (
+                  <div className="bg-white p-8 rounded-2xl shadow-lg border border-gray-100 text-center">
+                    <i className="fas fa-comments text-gray-300 text-4xl mb-4"></i>
+                    <p className="text-gray-500">No reviews yet. Be the first to share your experience!</p>
+                  </div>
+                ) : (
+                  reviews.slice(0, 5).map((review, index) => (
+                    <div key={review._id || index} className="bg-white p-6 rounded-2xl shadow-lg border border-gray-100 hover-card">
+                      <div className="flex justify-between items-start mb-3">
+                        <div>
+                          <p className="font-bold text-gray-800">{review.userName}</p>
+                          <p className="text-xs text-gray-400">
+                            {new Date(review.createdAt).toLocaleDateString('en-IN', {
+                              year: 'numeric',
+                              month: 'long',
+                              day: 'numeric'
+                            })}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {index === 0 && review.rating >= 4 && (
+                            <span className="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full font-semibold">Top</span>
+                          )}
+                          {renderStars(review.rating)}
+                        </div>
+                      </div>
+                      <p className="text-gray-600 leading-relaxed">{review.comment}</p>
+                    </div>
+                  ))
+                )}
+                {reviews.length > 5 && (
+                  <p className="text-center text-sm text-gray-500">Showing top 5 of {totalReviews} reviews</p>
+                )}
+              </div>
             </div>
           </div>
         </div>

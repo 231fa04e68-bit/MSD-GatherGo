@@ -11,7 +11,7 @@
     "test-registration": "node scripts/testRegistration.js",
     "test-user-data": "node scripts/testUserData.js",
     "test-api-auth": "node scripts/testAPIAuth.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --check server.js"
   },
   "keywords": [
     "event-management",
