@@ -115,6 +115,8 @@ const OrderForm = ({ item, onClose, style, type, category }) => {
     
     // Simulate payment processing
     await new Promise(resolve => setTimeout(resolve, 2000));
+
+    const transactionId = `TXN${Date.now()}`;
     
     setPaymentProcessing(false);
     setShowPaymentModal(false);
@@ -123,7 +125,7 @@ const OrderForm = ({ item, onClose, style, type, category }) => {
     showToast('Payment successful! Order confirmed.', 'success');
     
     // Proceed with order placement
-    handleConfirmOrder();
+    handleConfirmOrder(transactionId);
   };
 
   const validateForm = () => {
@@ -242,7 +244,7 @@ const OrderForm = ({ item, onClose, style, type, category }) => {
     }
   };
 
-  const handleConfirmOrder = async () => {
+  const handleConfirmOrder = async (gatewayTransactionId = null) => {
     // Check authentication first
     const token = getTokenFromStorage();
     if (!token) {
@@ -268,6 +270,14 @@ const OrderForm = ({ item, onClose, style, type, category }) => {
       eventDetails: formData.bookingDetails,
       paymentMethod: formData.paymentMethod,
       paymentStatus: formData.paymentMethod === 'cash' ? 'pending' : 'completed',
+      gatewayTransactionId: gatewayTransactionId || null,
+      paymentDetails: formData.paymentMethod === 'upi'
+        ? { upiId: paymentDetails.upiId }
+        : formData.paymentMethod === 'netbanking'
+          ? { bankName: paymentDetails.bankName }
+          : formData.paymentMethod === 'card'
+            ? { cardLast4: paymentDetails.cardNumber.replace(/\s/g, '').slice(-4) }
+            : {},
       style,
       type,
       category
@@ -288,36 +298,11 @@ const OrderForm = ({ item, onClose, style, type, category }) => {
         // Send SMS confirmation
         await sendOrderConfirmationSMS();
         
-        // Handle based on payment method
-        if (formData.paymentMethod === 'cash') {
-          // For cash on delivery, show success message and redirect
-          setSuccessMessage(`Order placed successfully! Order ID: ${result.order._id}. Order confirmation has been sent to ${formData.bookingDetails.phoneNumber}. We will contact you soon.`);
-          setShowSuccessModal(true);
-          
-          setTimeout(() => {
-            setShowSuccessModal(false);
-            onClose();
-            navigate('/catering');
-          }, 3000);
-        } else {
-          // For other payment methods, redirect to payment page
-          showToast('Order created successfully! Redirecting to payment...', 'success');
-          
-          setTimeout(() => {
-            onClose();
-            navigate('/payment', {
-              state: {
-                orderId: result.order._id,
-                orderType: 'catering',
-                itemName: item.name,
-                numberOfPlates: formData.numberOfPlates,
-                totalAmount: calculateTotalAmount(),
-                paymentMethod: formData.paymentMethod,
-                contactInfo: formData.bookingDetails
-              }
-            });
-          }, 2000);
-        }
+        const paymentMessage = formData.paymentMethod === 'cash'
+          ? 'Cash on delivery selected.'
+          : 'Online payment completed.';
+        setSuccessMessage(`Order placed successfully! Order ID: ${result.order._id}. ${paymentMessage} Confirmation details have been sent to ${formData.bookingDetails.phoneNumber}.`);
+        setShowSuccessModal(true);
       } else {
         console.error('Failed to save order:', result.message);
         setSuccessMessage('Failed to place order. Please try again.');
@@ -534,11 +519,10 @@ const OrderForm = ({ item, onClose, style, type, category }) => {
                     onChange={(e) => handleInputChange('', 'paymentMethod', e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-transparent"
                   >
-                    <option value="cash">Cash</option>
-                    <option value="card">Credit/Debit Card</option>
-                    <option value="upi">UPI</option>
-                    <option value="netbanking">Net Banking</option>
-                    <option value="cheque">Cheque</option>
+                    <option value="cash">Cash on Delivery (COD)</option>
+                    <option value="card">Online - Credit/Debit Card</option>
+                    <option value="upi">Online - UPI</option>
+                    <option value="netbanking">Online - Net Banking</option>
                   </select>
                 </div>
 

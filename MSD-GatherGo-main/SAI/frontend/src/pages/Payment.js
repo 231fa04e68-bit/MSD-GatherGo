@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { createAuthenticatedRequest, handleAuthError } from '../utils/authUtils';
 import { showToast } from '../utils/environment';
+import { API_BASE } from '../config/api';
 
 const Payment = () => {
   const navigate = useNavigate();
@@ -64,21 +65,22 @@ const Payment = () => {
     e.preventDefault();
     setProcessing(true);
 
-    const transactionId = 'TXN' + Date.now();
+    const transactionId = paymentMethod === 'cash' ? null : 'TXN' + Date.now();
     const taxesAndFeesAmount = Math.round((bookingData.totalAmount || venuePrice + cateringTotal) * 0.18);
     const baseAmount = bookingData.totalAmount || (venuePrice + cateringTotal);
     const paidAmount = baseAmount + taxesAndFeesAmount;
 
     try {
-      // Simulate payment processing delay
-      await new Promise((resolve) => setTimeout(resolve, 2500));
+      if (paymentMethod !== 'cash') {
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+      }
 
       const paymentPayload = {
         amount: paidAmount,
         paymentMethod,
-        gateway: 'razorpay',
+        gateway: paymentMethod === 'cash' ? 'manual' : 'razorpay',
         gatewayTransactionId: transactionId,
-        paymentStatus: 'completed'
+        paymentStatus: paymentMethod === 'cash' ? 'pending' : 'completed'
       };
 
       if (bookingData.bookingId) {
@@ -88,7 +90,7 @@ const Payment = () => {
         paymentPayload.orderId = bookingData.orderId;
       }
 
-      const response = await createAuthenticatedRequest('http://localhost:5002/api/payments', {
+      const response = await createAuthenticatedRequest(`${API_BASE}/api/payments`, {
         method: 'POST',
         body: JSON.stringify(paymentPayload)
       });
@@ -114,7 +116,7 @@ const Payment = () => {
             }
           }
         });
-      }, 3000);
+      }, 1200);
     } catch (error) {
       console.error('Payment error:', error);
       setProcessing(false);
@@ -131,9 +133,15 @@ const Payment = () => {
             <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
               <i className="fas fa-check-circle text-5xl text-green-600"></i>
             </div>
-            <h2 className="text-3xl font-bold text-gray-800 mb-4">Payment Successful!</h2>
+            <h2 className="text-3xl font-bold text-gray-800 mb-4">
+              {paymentMethod === 'cash' ? 'Cash on Delivery Selected!' : 'Payment Successful!'}
+            </h2>
             <p className="text-gray-600 mb-2">
-              {bookingData.orderId ? 'Your order has been confirmed.' : 'Your booking has been confirmed.'}
+              {paymentMethod === 'cash'
+                ? 'Your COD payment has been recorded.'
+                : bookingData.orderId
+                  ? 'Your order has been confirmed.'
+                  : 'Your booking has been confirmed.'}
             </p>
             <p className="text-sm text-gray-500 mb-6">You will receive a confirmation email shortly.</p>
             <div className="animate-spin inline-block w-6 h-6 border-4 border-pink-600 border-t-transparent rounded-full"></div>
@@ -199,7 +207,19 @@ const Payment = () => {
               <div className="bg-white rounded-xl shadow-lg p-6 md:p-8">
                 <h3 className="text-xl font-bold text-gray-800 mb-6">Payment Method</h3>
                 
-                <div className="grid grid-cols-3 gap-4 mb-8">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod('cash')}
+                    className={`p-4 rounded-lg border-2 transition-all ${
+                      paymentMethod === 'cash'
+                        ? 'border-pink-600 bg-pink-50'
+                        : 'border-gray-200 hover:border-gray-300'
+                    }`}
+                  >
+                    <i className="fas fa-money-bill-wave text-2xl mb-2 text-green-600"></i>
+                    <p className="text-sm font-medium">Cash on Delivery</p>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setPaymentMethod('card')}
@@ -368,7 +388,7 @@ const Payment = () => {
                       ) : (
                         <>
                           <i className="fas fa-lock mr-2"></i>
-                          Pay {finalAmount.toLocaleString()}
+                          {paymentMethod === 'cash' ? `Confirm COD - ₹${finalAmount.toLocaleString()}` : `Pay ₹${finalAmount.toLocaleString()}`}
                         </>
                       )}
                     </button>

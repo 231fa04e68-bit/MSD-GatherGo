@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const Payment = require('../models/Payment');
 const {
   createPayment,
   getUserPayments,

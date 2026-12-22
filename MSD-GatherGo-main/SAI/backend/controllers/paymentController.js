@@ -18,6 +18,16 @@ exports.createPayment = async (req, res) => {
       notes
     } = req.body;
 
+    const allowedMethods = ['cash', 'card', 'upi', 'netbanking', 'cheque', 'wallet'];
+    if (!allowedMethods.includes(paymentMethod)) {
+      return res.status(400).json({ success: false, error: 'Invalid payment method' });
+    }
+
+    const numericAmount = Number(amount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      return res.status(400).json({ success: false, error: 'A valid payment amount is required' });
+    }
+
     if (!bookingId && !orderId) {
       return res.status(400).json({ success: false, error: 'bookingId or orderId is required' });
     }
@@ -30,6 +40,17 @@ exports.createPayment = async (req, res) => {
       if (booking.user.toString() !== req.user.userId) {
         return res.status(403).json({ success: false, error: 'Access denied' });
       }
+      const existingPayment = await Payment.findOne({
+        booking: bookingId,
+        paymentStatus: { $in: ['completed', 'pending', 'processing'] }
+      }).sort({ createdAt: -1 });
+      if (existingPayment) {
+        return res.status(200).json({
+          success: true,
+          alreadyRecorded: true,
+          payment: existingPayment
+        });
+      }
     }
 
     if (orderId) {
@@ -40,18 +61,33 @@ exports.createPayment = async (req, res) => {
       if (order.user.toString() !== req.user.userId) {
         return res.status(403).json({ success: false, error: 'Access denied' });
       }
+      const existingPayment = await Payment.findOne({
+        order: orderId,
+        paymentStatus: { $in: ['completed', 'pending', 'processing'] }
+      }).sort({ createdAt: -1 });
+      if (existingPayment) {
+        return res.status(200).json({
+          success: true,
+          alreadyRecorded: true,
+          payment: existingPayment
+        });
+      }
     }
 
-    const status = paymentStatus || 'completed';
+    const status = paymentMethod === 'cash'
+      ? 'pending'
+      : (paymentStatus || 'completed');
     const payment = await Payment.create({
       user: req.user.userId,
       booking: bookingId || undefined,
       order: orderId || undefined,
       paymentNumber: Payment.generatePaymentNumber(),
-      amount,
+      amount: numericAmount,
       paymentMethod,
-      gateway: gateway || 'manual',
-      gatewayTransactionId: gatewayTransactionId || `TXN${Date.now()}`,
+      gateway: paymentMethod === 'cash' ? 'manual' : (gateway || 'razorpay'),
+      gatewayTransactionId: paymentMethod === 'cash'
+        ? undefined
+        : (gatewayTransactionId || `TXN${Date.now()}`),
       paymentStatus: status,
       paymentDate: new Date(),
       notes
@@ -72,9 +108,11 @@ exports.createPayment = async (req, res) => {
       });
     }
 
-    await User.findByIdAndUpdate(req.user.userId, {
-      $inc: { totalSpent: amount }
-    });
+    if (status === 'completed') {
+      await User.findByIdAndUpdate(req.user.userId, {
+        $inc: { totalSpent: numericAmount }
+      });
+    }
 
     res.status(201).json({ success: true, payment });
   } catch (error) {
@@ -132,8 +170,9 @@ exports.updatePaymentStatus = async (req, res) => {
         gatewayResponse,
         updatedAt: Date.now()
       },
-      { new: true }
-    ).populate('booking', 'venueName eventType eventDate totalAmount status');
+      { new: true       }
+    ).populate('booking', 'venueName eventType eventDate totalAmount status')
+     .populate('order', 'item totalAmount status orderNumber');
 
     if (!payment) {
       return res.status(404).json({ error: 'Payment not found' });
@@ -142,6 +181,15 @@ exports.updatePaymentStatus = async (req, res) => {
     if (status === 'completed' && payment.booking) {
       await Booking.findByIdAndUpdate(payment.booking._id, {
         status: 'confirmed',
+        paymentStatus: 'paid',
+        updatedAt: Date.now()
+      });
+    }
+
+    if (payment.order) {
+      await Order.findByIdAndUpdate(payment.order._id, {
+        paymentStatus: status,
+        status: status === 'completed' ? 'confirmed' : 'pending',
         updatedAt: Date.now()
       });
     }

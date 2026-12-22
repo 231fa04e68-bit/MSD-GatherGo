@@ -2,14 +2,30 @@ const express = require('express');
 const router = express.Router();
 const Order = require('../models/Order');
 const User = require('../models/User');
+const Payment = require('../models/Payment');
 const { authenticate } = require('../middleware/auth');
 const { sendEmail } = require('../utils/emailService');
 
 // Create a new order
 const createOrder = async (req, res) => {
   try {
+    const allowedPaymentMethods = ['cash', 'cod', 'card', 'upi', 'netbanking'];
+    const requestedPaymentMethod = req.body.paymentMethod;
+
+    if (!allowedPaymentMethods.includes(requestedPaymentMethod)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Payment method must be cash on delivery or an online payment method'
+      });
+    }
+
+    const paymentMethod = requestedPaymentMethod === 'cod' ? 'cash' : requestedPaymentMethod;
+    const isCashOnDelivery = paymentMethod === 'cash';
+
     const orderData = {
       ...req.body,
+      paymentMethod,
+      paymentStatus: isCashOnDelivery ? 'pending' : 'completed',
       user: req.user.userId
     };
 
@@ -22,6 +38,49 @@ const createOrder = async (req, res) => {
     }
 
     const order = await Order.create(orderData);
+
+    let payment;
+    try {
+      payment = await Payment.create({
+        user: req.user.userId,
+        order: order._id,
+        paymentNumber: Payment.generatePaymentNumber(),
+        amount: order.totalAmount,
+        currency: 'INR',
+        paymentMethod,
+        paymentStatus: isCashOnDelivery ? 'pending' : 'completed',
+        gateway: isCashOnDelivery ? 'manual' : 'razorpay',
+        gatewayTransactionId: isCashOnDelivery
+          ? undefined
+          : (req.body.gatewayTransactionId || `TXN${Date.now()}`),
+        gatewayResponse: isCashOnDelivery
+          ? { mode: 'cash_on_delivery' }
+          : { mode: 'online', transactionId: req.body.gatewayTransactionId },
+        cardDetails: paymentMethod === 'card' && req.body.paymentDetails?.cardLast4
+          ? {
+              cardLast4: req.body.paymentDetails.cardLast4,
+              cardholderName: req.body.paymentDetails.cardName
+            }
+          : undefined,
+        upiDetails: paymentMethod === 'upi' && req.body.paymentDetails?.upiId
+          ? { upiId: req.body.paymentDetails.upiId, vpa: req.body.paymentDetails.upiId }
+          : undefined,
+        netBankingDetails: paymentMethod === 'netbanking' && req.body.paymentDetails?.bankName
+          ? { bankName: req.body.paymentDetails.bankName }
+          : undefined,
+        source: 'web',
+        notes: `Catering order ${order.orderNumber}`
+      });
+    } catch (paymentError) {
+      await Order.findByIdAndDelete(order._id);
+      throw paymentError;
+    }
+
+    if (!isCashOnDelivery) {
+      await User.findByIdAndUpdate(req.user.userId, {
+        $inc: { totalSpent: order.totalAmount }
+      });
+    }
 
     // Send order confirmation email
     const user = await User.findById(req.user.userId);
@@ -51,7 +110,8 @@ const createOrder = async (req, res) => {
     res.status(201).json({
       success: true,
       message: 'Order created successfully. Confirmation email sent.',
-      order
+      order,
+      payment
     });
 
   } catch (error) {
