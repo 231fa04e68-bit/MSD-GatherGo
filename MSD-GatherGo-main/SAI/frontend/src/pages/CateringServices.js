@@ -42,7 +42,7 @@ const CateringServices = () => {
             >
               <div className="relative h-64 overflow-hidden">
                 <img
-                  src="https://images.unsplash.com/photo-1556911220-e15b29be8c8f?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80"
+                  src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ-5J0JmqjvqfuPduluoyYfcebD0BWkwnolnt7xrjAfF4jyxzNTmbVIyDeA&s=10"
                   alt="Buffet System"
                   className="w-full h-full object-cover transform transition-transform duration-500 group-hover:scale-110"
                   onError={(e) => {
@@ -73,7 +73,7 @@ const CateringServices = () => {
             >
               <div className="relative h-64 overflow-hidden">
                 <img
-                  src="https://images.unsplash.com/photo-1556911220-bff31c812dba?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80"
+                  src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRqynoG3F3F-S_KYk6o-zqUA6IHZtAoEzkGg-8oOYmKfEO3dxyjWnVqS3u-&s=10https://images.unsplash.com/photo-1556911220-bff31c812dba?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80"
                   alt="Table Dining"
                   className="w-full h-full object-cover transform transition-transform duration-500 group-hover:scale-110"
                   onError={(e) => {
