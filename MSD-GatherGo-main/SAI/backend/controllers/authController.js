@@ -80,12 +80,12 @@ exports.register = async (req, res) => {
     sendEmail({
       email: user.email,
       subject: 'Welcome to GatherGO!',
-      message: `Hi ${user.name},\n\nWelcome to GatherGO! We're excited to have you on board. You can now browse venues, book events, and order catering services.\n\nBest regards,\nThe GatherGO Team`,
+      message: `Hi ${user.name},\n\nYour account has been created successfully. Welcome to GatherGO! We're excited to have you on board. You can now browse venues, book events, and order catering services.\n\nBest regards,\nThe GatherGO Team`,
       html: `
         <div style="font-family: Arial, sans-serif; padding: 20px; color: #333;">
           <h2 style="color: #db2777;">Welcome to GatherGO!</h2>
           <p>Hi <strong>${user.name}</strong>,</p>
-          <p>We're excited to have you on board. You can now:</p>
+          <p>Your account has been created successfully. We're excited to have you on board. You can now:</p>
           <ul>
             <li>Browse premium event venues</li>
             <li>Book venues for your special occasions</li>

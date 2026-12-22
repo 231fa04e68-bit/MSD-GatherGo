@@ -4,7 +4,7 @@ const Order = require('../models/Order');
 const User = require('../models/User');
 const Payment = require('../models/Payment');
 const { authenticate } = require('../middleware/auth');
-const { sendEmail } = require('../utils/emailService');
+const { sendUserNotification } = require('../utils/notificationService');
 
 // Create a new order
 const createOrder = async (req, res) => {
@@ -84,28 +84,13 @@ const createOrder = async (req, res) => {
 
     // Send order confirmation email
     const user = await User.findById(req.user.userId);
-    if (user) {
-      await sendEmail({
-        email: user.email,
-        subject: `Order Placed - ${order.orderNumber}`,
-        message: `Hi ${user.name},\n\nYour catering order for ${order.item} has been successfully placed!\nOrder Number: ${order.orderNumber}\nTotal Amount: ₹${order.totalAmount.toLocaleString()}\n\nThank you for choosing GatherGO!`,
-        html: `
-          <div style="font-family: Arial, sans-serif; padding: 20px; color: #333;">
-            <h2 style="color: #db2777;">Order Placed Successfully!</h2>
-            <p>Hi <strong>${user.name}</strong>,</p>
-            <p>Your catering order for <strong>${order.item}</strong> has been successfully placed.</p>
-            <div style="background: #f3f4f6; padding: 15px; border-radius: 8px; margin: 20px 0;">
-              <p style="margin: 5px 0;"><strong>Order Number:</strong> ${order.orderNumber}</p>
-              <p style="margin: 5px 0;"><strong>Item:</strong> ${order.item}</p>
-              <p style="margin: 5px 0;"><strong>Number of Plates:</strong> ${order.numberOfPlates}</p>
-              <p style="margin: 5px 0;"><strong>Total Amount:</strong> ₹${order.totalAmount.toLocaleString()}</p>
-            </div>
-            <p>We are preparing your order and will contact you soon!</p>
-            <p>Best regards,<br><strong>The GatherGO Team</strong></p>
-          </div>
-        `
-      });
-    }
+    const eventDate = new Date(order.eventDetails.eventDate).toLocaleDateString();
+    const paymentStatus = isCashOnDelivery ? 'pending - due on delivery' : 'completed';
+    await sendUserNotification(user, {
+      subject: `Order Placed - ${order.orderNumber}`,
+      message: `Hi ${user ? user.name : 'there'}, your GatherGO catering order has been placed.\nOrder number: ${order.orderNumber}\nItem: ${order.item}\nPlates: ${order.numberOfPlates}\nEvent: ${order.eventDetails.eventName}\nDate: ${eventDate} at ${order.eventDetails.eventTime}\nVenue: ${order.eventDetails.venue}\nTotal: INR ${order.totalAmount.toLocaleString('en-IN')}\nPayment: ${paymentMethod} (${paymentStatus})\nPayment reference: ${payment.paymentNumber}\n${payment.gatewayTransactionId ? `Transaction ID: ${payment.gatewayTransactionId}\n` : ''}\nThank you for choosing GatherGO!`,
+      smsMessage: `GatherGO order ${order.orderNumber}: ${order.item}, ${order.numberOfPlates} plates; event ${order.eventDetails.eventName} at ${order.eventDetails.venue} on ${eventDate}; INR ${order.totalAmount.toLocaleString('en-IN')}; ${paymentMethod}, ${paymentStatus}; payment ref ${payment.paymentNumber}.`
+    });
 
     res.status(201).json({
       success: true,

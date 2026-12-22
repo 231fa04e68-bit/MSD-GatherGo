@@ -3,6 +3,7 @@ const Booking = require('../models/Booking');
 const Order = require('../models/Order');
 const User = require('../models/User');
 const mongoose = require('mongoose');
+const { sendUserNotification } = require('../utils/notificationService');
 
 // Create payment
 exports.createPayment = async (req, res) => {
@@ -96,6 +97,7 @@ exports.createPayment = async (req, res) => {
     if (bookingId && status === 'completed') {
       await Booking.findByIdAndUpdate(bookingId, {
         status: 'confirmed',
+        paymentStatus: 'paid',
         updatedAt: Date.now()
       });
     }
@@ -113,6 +115,20 @@ exports.createPayment = async (req, res) => {
         $inc: { totalSpent: numericAmount }
       });
     }
+
+    const user = await User.findById(req.user.userId);
+    const booking = bookingId ? await Booking.findById(bookingId) : null;
+    const order = orderId ? await Order.findById(orderId) : null;
+    const relatedDetails = booking
+      ? `Booking: ${booking.bookingNumber} at ${booking.venueName}`
+      : `Order: ${order.orderNumber} - ${order.item}`;
+    const paymentDate = payment.paymentDate.toLocaleDateString();
+
+    await sendUserNotification(user, {
+      subject: `Payment ${status} - ${payment.paymentNumber}`,
+      message: `Hi ${user ? user.name : 'there'}, your GatherGO payment has been recorded.\nPayment number: ${payment.paymentNumber}\n${relatedDetails}\nAmount: INR ${payment.amount.toLocaleString('en-IN')}\nMethod: ${payment.paymentMethod}\nStatus: ${payment.paymentStatus}\nDate: ${paymentDate}\n${payment.gatewayTransactionId ? `Transaction ID: ${payment.gatewayTransactionId}\n` : ''}\nThank you for choosing GatherGO!`,
+      smsMessage: `GatherGO payment ${payment.paymentNumber}: ${relatedDetails}. INR ${payment.amount.toLocaleString('en-IN')} by ${payment.paymentMethod}; status ${payment.paymentStatus}; ${paymentDate}.${payment.gatewayTransactionId ? ` Txn ${payment.gatewayTransactionId}.` : ''}`
+    });
 
     res.status(201).json({ success: true, payment });
   } catch (error) {

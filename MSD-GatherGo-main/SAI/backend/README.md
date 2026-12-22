@@ -67,3 +67,13 @@ MongoDB connection is configured in `config/database.js`. Set `MONGODB_URI` in `
 
 See `.env.example` for required variables.
 
+## Email and SMS notifications
+
+Account welcome emails and booking, catering order, and payment notifications
+use the registered email address and phone number. Email requires
+`EMAIL_USER`, `EMAIL_PASS`, and `EMAIL_FROM`. SMS delivery uses Twilio and
+requires `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_PHONE_NUMBER`
+in the backend `.env` file. Restart the backend after configuring these
+values. SMS delivery cannot work until valid Twilio credentials and a sender
+number are configured.
+

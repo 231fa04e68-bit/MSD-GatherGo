@@ -2,6 +2,7 @@ const Booking = require('../models/Booking');
 const Venue = require('../models/Venue');
 const User = require('../models/User');
 const { sendEmail } = require('../utils/emailService');
+const { sendUserNotification } = require('../utils/notificationService');
 
 // Create booking
 exports.createBooking = async (req, res) => {
@@ -36,30 +37,14 @@ exports.createBooking = async (req, res) => {
 
     const booking = await Booking.create(bookingData);
 
-    // Send booking confirmation email
+    // Send booking details to the registered email and phone number.
     const user = await User.findById(req.user.userId);
-    if (user) {
-      await sendEmail({
-        email: user.email,
-        subject: `Booking Confirmed - ${booking.bookingNumber}`,
-        message: `Hi ${user.name},\n\nYour booking for ${booking.eventName} has been confirmed!\nBooking Number: ${booking.bookingNumber}\nDate: ${new Date(booking.eventDate).toLocaleDateString()}\nVenue: ${booking.venueName}\n\nThank you for choosing GatherGO!`,
-        html: `
-          <div style="font-family: Arial, sans-serif; padding: 20px; color: #333;">
-            <h2 style="color: #db2777;">Booking Confirmed!</h2>
-            <p>Hi <strong>${user.name}</strong>,</p>
-            <p>Your booking for <strong>${booking.eventName}</strong> has been successfully placed.</p>
-            <div style="background: #f3f4f6; padding: 15px; border-radius: 8px; margin: 20px 0;">
-              <p style="margin: 5px 0;"><strong>Booking Number:</strong> ${booking.bookingNumber}</p>
-              <p style="margin: 5px 0;"><strong>Date:</strong> ${new Date(booking.eventDate).toLocaleDateString()}</p>
-              <p style="margin: 5px 0;"><strong>Venue:</strong> ${booking.venueName}</p>
-              <p style="margin: 5px 0;"><strong>Total Amount:</strong> ₹${booking.totalAmount.toLocaleString()}</p>
-            </div>
-            <p>We look forward to hosting your event!</p>
-            <p>Best regards,<br><strong>The GatherGO Team</strong></p>
-          </div>
-        `
-      });
-    }
+    const eventDate = new Date(booking.eventDate).toLocaleDateString();
+    await sendUserNotification(user, {
+      subject: `Booking Confirmed - ${booking.bookingNumber}`,
+      message: `Hi ${user ? user.name : 'there'}, your GatherGO booking has been created.\nBooking number: ${booking.bookingNumber}\nEvent: ${booking.eventName}\nVenue: ${booking.venueName}\nDate: ${eventDate} at ${booking.eventTime}\nGuests: ${booking.numberOfGuests}\nTotal: INR ${booking.totalAmount.toLocaleString('en-IN')}\nStatus: ${booking.status}\n\nThank you for choosing GatherGO!`,
+      smsMessage: `GatherGO booking ${booking.bookingNumber}: ${booking.eventName} at ${booking.venueName}, ${eventDate} ${booking.eventTime}; ${booking.numberOfGuests} guests; INR ${booking.totalAmount.toLocaleString('en-IN')}; status ${booking.status}.`
+    });
 
     res.status(201).json({ success: true, booking });
   } catch (error) {

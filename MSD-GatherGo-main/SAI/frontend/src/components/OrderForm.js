@@ -213,37 +213,6 @@ const OrderForm = ({ item, onClose, style, type, category }) => {
     }
   };
 
-  const sendOrderConfirmationSMS = async () => {
-    const message = `Dear ${formData.bookingDetails.contactPerson}, your order for ${formData.numberOfPlates} plates of ${item.name} has been successfully placed! Event: ${formData.bookingDetails.eventName} on ${formData.bookingDetails.eventDate} at ${formData.bookingDetails.eventTime}. Total amount: ₹${calculateTotalAmount()}. We will contact you soon for confirmation. Thank you!`;
-    
-    try {
-      // Real SMS API call to backend
-      const response = await fetch(`${API_BASE}/api/sms/send-sms`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phoneNumber: formData.bookingDetails.phoneNumber,
-          message: message
-        })
-      });
-      
-      const result = await response.json();
-      
-      if (result.success) {
-        console.log('SMS sent successfully:', result.messageId);
-        return true;
-      } else {
-        console.error('SMS failed:', result.message);
-        // Continue with order even if SMS fails
-        return false;
-      }
-    } catch (error) {
-      console.error('Failed to send SMS:', error);
-      // Continue with order even if SMS fails
-      return false;
-    }
-  };
-
   const handleConfirmOrder = async (gatewayTransactionId = null) => {
     // Check authentication first
     const token = getTokenFromStorage();
@@ -295,13 +264,10 @@ const OrderForm = ({ item, onClose, style, type, category }) => {
       if (result.success) {
         console.log('Order saved successfully:', result.order);
         
-        // Send SMS confirmation
-        await sendOrderConfirmationSMS();
-        
         const paymentMessage = formData.paymentMethod === 'cash'
           ? 'Cash on delivery selected.'
           : 'Online payment completed.';
-        setSuccessMessage(`Order placed successfully! Order ID: ${result.order._id}. ${paymentMessage} Confirmation details have been sent to ${formData.bookingDetails.phoneNumber}.`);
+        setSuccessMessage(`Order placed successfully! Order ID: ${result.order._id}. ${paymentMessage} Confirmation details are being sent to your registered email and phone.`);
         setShowSuccessModal(true);
       } else {
         console.error('Failed to save order:', result.message);
